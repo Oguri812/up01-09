@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Мебель «Каркас» — v0.2.0_dev</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 16px 12px;
+      background: #f2f2f2;
+      color: #222;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      font-size: 15px;
+      line-height: 1.4;
+    }
+    .app {
+      max-width: 400px;
+      margin: 0 auto;
+      background: #fff;
+      border: 1px solid #d4d4d4;
+      border-radius: 6px;
+      padding: 16px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 1px solid #e0e0e0;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+    .header h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 600;
+    }
+    .version {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+      color: #444;
+      background: #efefef;
+      border: 1px solid #d8d8d8;
+      border-radius: 4px;
+      padding: 2px 6px;
+    }
+    .field {
+      margin-bottom: 10px;
+    }
+    .field label {
+      display: block;
+      font-size: 13px;
+      color: #444;
+      margin-bottom: 4px;
+    }
+    .field input {
+      width: 100%;
+      padding: 9px 10px;
+      font-size: 15px;
+      color: #222;
+      background: #fff;
+      border: 1px solid #bdbdbd;
+      border-radius: 4px;
+      outline: none;
+    }
+    .field input:focus {
+      border-color: #4a6fa5;
+    }
+    .buttons {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      margin-bottom: 12px;
+    }
+    .buttons button {
+      flex: 1;
+      padding: 10px 8px;
+      font-size: 15px;
+      border-radius: 4px;
+      border: 1px solid #bdbdbd;
+      cursor: pointer;
+    }
+    #calcBtn {
+      background: #2f5d8a;
+      color: #fff;
+      border-color: #264d73;
+      font-weight: 500;
+    }
+    #calcBtn:active {
+      background: #244769;
+    }
+    #clearBtn {
+      background: #f5f5f5;
+      color: #222;
+    }
+    #clearBtn:active {
+      background: #e5e5e5;
+    }
+    .result {
+      min-height: 22px;
+      padding: 8px 10px;
+      margin-bottom: 12px;
+      border-radius: 4px;
+      font-size: 14px;
+      border: 1px solid #e0e0e0;
+      background: #fafafa;
+      color: #222;
+    }
+    .result.error {
+      border-color: #c98888;
+      background: #fdf2f2;
+      color: #9e1f1f;
+      font-weight: 500;
+    }
+    .result.ok {
+      border-color: #8eb396;
+      background: #f3f9f4;
+      color: #1f5c2e;
+      font-weight: 500;
+    }
+    .history-title {
+      font-size: 14px;
+      font-weight: 600;
+      margin: 0 0 6px 0;
+    }
+    .history-box {
+      border: 1px solid #d4d4d4;
+      border-radius: 4px;
+      background: #fafafa;
+      padding: 8px 10px;
+      min-height: 76px;
+      font-size: 13px;
+    }
+    .history-empty {
+      color: #666;
+    }
+    .history-item {
+      padding: 5px 0;
+      border-bottom: 1px solid #e6e6e6;
+      word-break: break-word;
+    }
+    .history-item:last-child {
+      border-bottom: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <h1>Мебель «Каркас»</h1>
+      <span class="version" id="appVersion">v0.2.0_dev</span>
+    </div>
+
+    <div class="field">
+      <label for="modelInput">Модель</label>
+      <input type="text" id="modelInput" placeholder="Например: Стол" autocomplete="off">
+    </div>
+
+    <div class="field">
+      <label for="countInput">Число</label>
+      <input type="text" id="countInput" inputmode="numeric" placeholder="Например: 2" autocomplete="off">
+    </div>
+
+    <div class="field">
+      <label for="channelInput">Канал</label>
+      <input type="text" id="channelInput" placeholder="цех или салон" autocomplete="off">
+    </div>
+
+    <div class="field">
+      <label for="employeeInput">Сотрудник</label>
+      <input type="text" id="employeeInput" placeholder="Необязательно" autocomplete="off">
+    </div>
+
+    <div class="buttons">
+      <button type="button" id="calcBtn">Рассчитать</button>
+      <button type="button" id="clearBtn">Очистить</button>
+    </div>
+
+    <div class="result" id="resultBox">Введите данные и нажмите «Рассчитать».</div>
+
+    <p class="history-title">История запросов:</p>
+    <div class="history-box" id="historyBox">
+      <div class="history-empty">История пуста</div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var VERSION = "v0.2.0_dev";
+      var HISTORY_KEY = "karkas_09_mobile_history";
+      var JOURNAL_KEY = "karkas_09_mobile_journal";
+
+      // Базовые цены за единицу (при необходимости добавьте остальные модели из pk/karkas_09_calc.py)
+      var BASE_PRICES = {
+        "стол": 24000
+      };
+
+      // Коэффициенты каналов заказа
+      var CHANNEL_COEF = {
+        "цех": 1,
+        "салон": 1.2
+      };
+
+      var modelInput = document.getElementById("modelInput");
+      var countInput = document.getElementById("countInput");
+      var channelInput = document.getElementById("channelInput");
+      var employeeInput = document.getElementById("employeeInput");
+      var calcBtn = document.getElementById("calcBtn");
+      var clearBtn = document.getElementById("clearBtn");
+      var resultBox = document.getElementById("resultBox");
+      var historyBox = document.getElementById("historyBox");
+      document.getElementById("appVersion").textContent = VERSION;
+
+      function readStorage(key) {
+        try {
+          var raw = window.localStorage.getItem(key);
+          if (!raw) return [];
+          var parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function writeStorage(key, arr) {
+        try {
+          window.localStorage.setItem(key, JSON.stringify(arr));
+        } catch (e) {
+          // Работает и в памяти, если браузер ограничивает localStorage для file://
+        }
+      }
+
+      var historyItems = readStorage(HISTORY_KEY);
+      var journalItems = readStorage(JOURNAL_KEY);
+
+      function getCurrentTime() {
+        var now = new Date();
+        var hh = String(now.getHours()).padStart(2, "0");
+        var mm = String(now.getMinutes()).padStart(2, "0");
+        return hh + ":" + mm;
+      }
+
+      function writeJournal(level, text) {
+        var line = getCurrentTime() + " [" + level + "] " + text;
+        journalItems.push(line);
+        writeStorage(JOURNAL_KEY, journalItems);
+        if (level === "ERROR") {
+          console.error(line);
+        } else {
+          console.info(line);
+        }
+      }
+
+      function renderHistory() {
+        historyBox.innerHTML = "";
+        if (historyItems.length === 0) {
+          var emptyDiv = document.createElement("div");
+          emptyDiv.className = "history-empty";
+          emptyDiv.textContent = "История пуста";
+          historyBox.appendChild(emptyDiv);
+          return;
+        }
+        for (var i = 0; i < historyItems.length; i++) {
+          var row = document.createElement("div");
+          row.className = "history-item";
+          row.textContent = historyItems[i];
+          historyBox.appendChild(row);
+        }
+      }
+
+      function setStatus(text, type) {
+        resultBox.textContent = text;
+        resultBox.className = "result" + (type ? " " + type : "");
+      }
+
+      function calculate() {
+        var rawModel = modelInput.value.trim();
+        var rawCount = countInput.value.trim();
+        var rawChannel = channelInput.value.trim();
+        var rawEmployee = employeeInput.value.trim();
+
+        var modelKey = rawModel.toLowerCase();
+        var channelKey = rawChannel.toLowerCase();
+
+        var countVal = Number(rawCount);
+        var isValidCount =
+          rawCount !== "" &&
+          /^\d+$/.test(rawCount) &&
+          Number.isFinite(countVal) &&
+          countVal > 0;
+
+        if (
+          !Object.prototype.hasOwnProperty.call(BASE_PRICES, modelKey) ||
+          !Object.prototype.hasOwnProperty.call(CHANNEL_COEF, channelKey) ||
+          !isValidCount
+        ) {
+          setStatus("Ввод не принят", "error");
+          writeJournal("ERROR", "Ввод не принят");
+          return;
+        }
+
+        var total = Math.round(BASE_PRICES[modelKey] * countVal * CHANNEL_COEF[channelKey] * 100) / 100;
+        var phrase = "Заказ на изделие: " + total;
+        var timeStr = getCurrentTime();
+        var inputPart = rawModel + ", " + rawCount + ", " + rawChannel;
+        var record = rawEmployee
+          ? timeStr + ", " + rawEmployee + ", " + inputPart + " — " + phrase
+          : timeStr + ", " + inputPart + " — " + phrase;
+
+        historyItems.push(record);
+        writeStorage(HISTORY_KEY, historyItems);
+        renderHistory();
+        setStatus(phrase, "ok");
+        writeJournal("INFO", inputPart + " — " + phrase);
+      }
+
+      function clearHistory() {
+        historyItems = [];
+        writeStorage(HISTORY_KEY, historyItems);
+        renderHistory();
+        setStatus("История пуста", "");
+        writeJournal("INFO", "История очищена");
+      }
+
+      calcBtn.addEventListener("click", calculate);
+      clearBtn.addEventListener("click", clearHistory);
+
+      renderHistory();
+    })();
+  </script>
+</body>
+</html>
