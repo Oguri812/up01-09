@@ -3,6 +3,7 @@ import os
 import sys
 import traceback
 import tkinter as tk
+from tkinter import messagebox
 
 # Добавляем папку скрипта в sys.path, чтобы импорт работал при любом способе запуска
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -101,6 +102,34 @@ def on_clear():
     render_history(calc.get_history())
 
 
+# Обработчик кнопки "Передать на телефон": открывает окно показа QR-кодов
+def on_transfer():
+    try:
+        import qr_transfer_09
+    except Exception:
+        traceback.print_exc()
+        messagebox.showerror(
+            "Передача на телефон",
+            "Не удалось загрузить qr_transfer_09.py.\nПроверьте, что файл лежит в папке pk рядом с karkas_09_form.py.",
+            parent=root,
+        )
+        return
+
+    file_history, file_journal = qr_transfer_09.load_records()
+    try:
+        mem_history = list(calc.get_history())
+    except Exception:
+        mem_history = []
+
+    history_lines = mem_history if mem_history else file_history
+    journal_lines = file_journal
+    qr_transfer_09.open_qr_transfer(
+        root,
+        history_lines=history_lines,
+        journal_lines=journal_lines,
+    )
+
+
 # Обработчик закрытия окна
 def on_close():
     calc.log_close()
@@ -145,6 +174,9 @@ btn_calc.place(x=110, y=190, width=105, height=30)
 
 btn_clear = tk.Button(root, text="Очистить", font=("Segoe UI", 9), command=on_clear)
 btn_clear.place(x=225, y=190, width=105, height=30)
+
+btn_transfer = tk.Button(root, text="Передать на телефон", font=("Segoe UI", 9), command=on_transfer)
+btn_transfer.place(x=340, y=190, width=200, height=30)
 
 # Поле вывода результата или сообщения об отказе
 lbl_result = tk.Label(root, text="", font=("Segoe UI", 10, "bold"), anchor="w")
