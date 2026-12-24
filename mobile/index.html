@@ -2,23 +2,24 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Мебель «Каркас» — v0.2.0_dev</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Мебель «Каркас» — v0.2.1_dev</title>
   <style>
     * {
       box-sizing: border-box;
     }
     body {
       margin: 0;
-      padding: 16px 12px;
+      padding: 14px 12px calc(20px + env(safe-area-inset-bottom, 0px));
       background: #f2f2f2;
       color: #222;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
       font-size: 15px;
       line-height: 1.4;
+      -webkit-text-size-adjust: 100%;
     }
     .app {
-      max-width: 400px;
+      max-width: 420px;
       margin: 0 auto;
       background: #fff;
       border: 1px solid #d4d4d4;
@@ -28,7 +29,8 @@
     .header {
       display: flex;
       justify-content: space-between;
-      align-items: baseline;
+      align-items: center;
+      gap: 8px;
       border-bottom: 1px solid #e0e0e0;
       padding-bottom: 10px;
       margin-bottom: 14px;
@@ -46,6 +48,7 @@
       border: 1px solid #d8d8d8;
       border-radius: 4px;
       padding: 2px 6px;
+      white-space: nowrap;
     }
     .field {
       margin-bottom: 10px;
@@ -58,16 +61,18 @@
     }
     .field input {
       width: 100%;
-      padding: 9px 10px;
-      font-size: 15px;
+      padding: 10px 11px;
+      font-size: 16px;
       color: #222;
       background: #fff;
       border: 1px solid #bdbdbd;
       border-radius: 4px;
       outline: none;
+      -webkit-appearance: none;
+      appearance: none;
     }
     .field input:focus {
-      border-color: #4a6fa5;
+      border-color: #2f5d8a;
     }
     .buttons {
       display: flex;
@@ -77,11 +82,12 @@
     }
     .buttons button {
       flex: 1;
-      padding: 10px 8px;
+      padding: 11px 8px;
       font-size: 15px;
       border-radius: 4px;
       border: 1px solid #bdbdbd;
       cursor: pointer;
+      touch-action: manipulation;
     }
     #calcBtn {
       background: #2f5d8a;
@@ -101,13 +107,14 @@
     }
     .result {
       min-height: 22px;
-      padding: 8px 10px;
+      padding: 9px 10px;
       margin-bottom: 12px;
       border-radius: 4px;
       font-size: 14px;
       border: 1px solid #e0e0e0;
       background: #fafafa;
       color: #222;
+      word-break: break-word;
     }
     .result.error {
       border-color: #c98888;
@@ -131,19 +138,109 @@
       border-radius: 4px;
       background: #fafafa;
       padding: 8px 10px;
-      min-height: 76px;
+      min-height: 70px;
       font-size: 13px;
     }
     .history-empty {
       color: #666;
     }
     .history-item {
-      padding: 5px 0;
+      padding: 6px 0;
       border-bottom: 1px solid #e6e6e6;
       word-break: break-word;
     }
     .history-item:last-child {
       border-bottom: none;
+    }
+    .journal-panel {
+      margin-top: 12px;
+      border: 1px solid #d4d4d4;
+      border-radius: 4px;
+      background: #fafafa;
+      font-size: 13px;
+    }
+    .journal-panel summary {
+      padding: 8px 10px;
+      cursor: pointer;
+      font-weight: 600;
+      color: #333;
+      user-select: none;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .journal-panel summary::-webkit-details-marker {
+      display: none;
+    }
+    .journal-count {
+      font-weight: 400;
+      font-size: 12px;
+      color: #666;
+    }
+    .journal-body {
+      border-top: 1px solid #e0e0e0;
+      padding: 8px 10px;
+      background: #fff;
+    }
+    .journal-log {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 200px;
+      overflow-y: auto;
+      margin: 0 0 8px 0;
+      color: #222;
+    }
+    .journal-empty {
+      color: #666;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    }
+    .journal-line-info {
+      padding: 2px 0;
+      color: #222;
+    }
+    .journal-line-error {
+      padding: 2px 0;
+      color: #9e1f1f;
+    }
+    .journal-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+    .btn-small {
+      padding: 6px 10px;
+      font-size: 12px;
+      border-radius: 4px;
+      border: 1px solid #bdbdbd;
+      background: #f5f5f5;
+      color: #222;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .btn-small:active {
+      background: #e5e5e5;
+    }
+    .copy-hint {
+      font-size: 12px;
+      color: #1f5c2e;
+      margin-top: 6px;
+      text-align: right;
+      min-height: 16px;
+    }
+    .storage-warn {
+      display: none;
+      margin-top: 8px;
+      padding: 7px 9px;
+      font-size: 12px;
+      color: #7c4a03;
+      background: #fff8e6;
+      border: 1px solid #e6c675;
+      border-radius: 4px;
     }
   </style>
 </head>
@@ -151,27 +248,27 @@
   <div class="app">
     <div class="header">
       <h1>Мебель «Каркас»</h1>
-      <span class="version" id="appVersion">v0.2.0_dev</span>
+      <span class="version" id="appVersion">v0.2.1_dev</span>
     </div>
 
     <div class="field">
       <label for="modelInput">Модель</label>
-      <input type="text" id="modelInput" placeholder="Например: Стол" autocomplete="off">
+      <input type="text" id="modelInput" placeholder="Например: Стол" autocomplete="off" enterkeyhint="next">
     </div>
 
     <div class="field">
       <label for="countInput">Число</label>
-      <input type="text" id="countInput" inputmode="numeric" placeholder="Например: 2" autocomplete="off">
+      <input type="text" id="countInput" inputmode="numeric" placeholder="Например: 2" autocomplete="off" enterkeyhint="next">
     </div>
 
     <div class="field">
       <label for="channelInput">Канал</label>
-      <input type="text" id="channelInput" placeholder="цех или салон" autocomplete="off">
+      <input type="text" id="channelInput" placeholder="цех или салон" autocomplete="off" autocapitalize="none" enterkeyhint="next">
     </div>
 
     <div class="field">
       <label for="employeeInput">Сотрудник</label>
-      <input type="text" id="employeeInput" placeholder="Необязательно" autocomplete="off">
+      <input type="text" id="employeeInput" placeholder="Необязательно" autocomplete="off" enterkeyhint="done">
     </div>
 
     <div class="buttons">
@@ -185,11 +282,32 @@
     <div class="history-box" id="historyBox">
       <div class="history-empty">История пуста</div>
     </div>
+
+    <details class="journal-panel" id="journalPanel" open>
+      <summary>
+        <span>Журнал</span>
+        <span class="journal-count" id="journalCount">записей: 0</span>
+      </summary>
+      <div class="journal-body">
+        <div class="journal-log" id="journalBox">
+          <div class="journal-empty">Журнал пуст</div>
+        </div>
+        <div class="journal-actions">
+          <button type="button" class="btn-small" id="copyJournalBtn">Копировать</button>
+          <button type="button" class="btn-small" id="downloadJournalBtn">Скачать journal_mobile_09.txt</button>
+        </div>
+        <div class="copy-hint" id="copyHint"></div>
+      </div>
+    </details>
+
+    <div class="storage-warn" id="storageWarn">
+      Браузер ограничивает localStorage для этого локального файла: история и журнал сохраняются до закрытия страницы.
+    </div>
   </div>
 
   <script>
     (function () {
-      var VERSION = "v0.2.0_dev";
+      var VERSION = "v0.2.1_dev";
       var HISTORY_KEY = "karkas_09_mobile_history";
       var JOURNAL_KEY = "karkas_09_mobile_journal";
 
@@ -212,9 +330,33 @@
       var clearBtn = document.getElementById("clearBtn");
       var resultBox = document.getElementById("resultBox");
       var historyBox = document.getElementById("historyBox");
+      var journalBox = document.getElementById("journalBox");
+      var journalCount = document.getElementById("journalCount");
+      var copyJournalBtn = document.getElementById("copyJournalBtn");
+      var downloadJournalBtn = document.getElementById("downloadJournalBtn");
+      var copyHint = document.getElementById("copyHint");
+      var storageWarn = document.getElementById("storageWarn");
+
       document.getElementById("appVersion").textContent = VERSION;
 
+      function storageAvailable() {
+        try {
+          var testKey = "__karkas_test__";
+          window.localStorage.setItem(testKey, "1");
+          window.localStorage.removeItem(testKey);
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      var hasStorage = storageAvailable();
+      if (!hasStorage) {
+        storageWarn.style.display = "block";
+      }
+
       function readStorage(key) {
+        if (!hasStorage) return [];
         try {
           var raw = window.localStorage.getItem(key);
           if (!raw) return [];
@@ -226,15 +368,23 @@
       }
 
       function writeStorage(key, arr) {
+        if (!hasStorage) return;
         try {
           window.localStorage.setItem(key, JSON.stringify(arr));
         } catch (e) {
-          // Работает и в памяти, если браузер ограничивает localStorage для file://
+          storageWarn.style.display = "block";
         }
       }
 
       var historyItems = readStorage(HISTORY_KEY);
       var journalItems = readStorage(JOURNAL_KEY);
+
+      function clearInputs() {
+        modelInput.value = "";
+        countInput.value = "";
+        channelInput.value = "";
+        employeeInput.value = "";
+      }
 
       function getCurrentTime() {
         var now = new Date();
@@ -243,10 +393,32 @@
         return hh + ":" + mm;
       }
 
+      function renderJournal() {
+        journalBox.innerHTML = "";
+        journalCount.textContent = "записей: " + journalItems.length;
+        if (journalItems.length === 0) {
+          var emptyDiv = document.createElement("div");
+          emptyDiv.className = "journal-empty";
+          emptyDiv.textContent = "Журнал пуст";
+          journalBox.appendChild(emptyDiv);
+          return;
+        }
+        for (var i = 0; i < journalItems.length; i++) {
+          var lineDiv = document.createElement("div");
+          lineDiv.textContent = journalItems[i];
+          lineDiv.className = journalItems[i].indexOf("[ERROR]") !== -1
+            ? "journal-line-error"
+            : "journal-line-info";
+          journalBox.appendChild(lineDiv);
+        }
+        journalBox.scrollTop = journalBox.scrollHeight;
+      }
+
       function writeJournal(level, text) {
         var line = getCurrentTime() + " [" + level + "] " + text;
         journalItems.push(line);
         writeStorage(JOURNAL_KEY, journalItems);
+        renderJournal();
         if (level === "ERROR") {
           console.error(line);
         } else {
@@ -277,6 +449,7 @@
       }
 
       function calculate() {
+        copyHint.textContent = "";
         var rawModel = modelInput.value.trim();
         var rawCount = countInput.value.trim();
         var rawChannel = channelInput.value.trim();
@@ -298,7 +471,8 @@
           !isValidCount
         ) {
           setStatus("Ввод не принят", "error");
-          writeJournal("ERROR", "Ввод не принят");
+          var badInput = [rawModel, rawCount, rawChannel].filter(function (v) { return v !== ""; }).join(", ");
+          writeJournal("ERROR", badInput ? "Ввод не принят: " + badInput : "Ввод не принят");
           return;
         }
 
@@ -314,21 +488,109 @@
         writeStorage(HISTORY_KEY, historyItems);
         renderHistory();
         setStatus(phrase, "ok");
-        writeJournal("INFO", inputPart + " — " + phrase);
+        writeJournal("INFO", rawEmployee ? rawEmployee + ", " + inputPart + " — " + phrase : inputPart + " — " + phrase);
       }
 
       function clearHistory() {
+        copyHint.textContent = "";
         historyItems = [];
         writeStorage(HISTORY_KEY, historyItems);
         renderHistory();
         setStatus("История пуста", "");
+        // Кнопка «Очистить» журнал не стирает
         writeJournal("INFO", "История очищена");
+      }
+
+      function showCopyHint(msg) {
+        copyHint.textContent = msg;
+        setTimeout(function () {
+          if (copyHint.textContent === msg) {
+            copyHint.textContent = "";
+          }
+        }, 2500);
+      }
+
+      function copyJournal() {
+        if (journalItems.length === 0) {
+          showCopyHint("Журнал пока пуст");
+          return;
+        }
+        var content = journalItems.join("\n");
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(content).then(function () {
+            showCopyHint("Скопировано");
+          }).catch(function () {
+            fallbackCopy(content);
+          });
+        } else {
+          fallbackCopy(content);
+        }
+      }
+
+      function fallbackCopy(text) {
+        var area = document.createElement("textarea");
+        area.value = text;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.left = "-9999px";
+        document.body.appendChild(area);
+        area.select();
+        try {
+          var ok = document.execCommand("copy");
+          showCopyHint(ok ? "Скопировано" : "Не удалось скопировать");
+        } catch (e) {
+          showCopyHint("Не удалось скопировать");
+        }
+        document.body.removeChild(area);
+      }
+
+      function downloadJournal() {
+        if (journalItems.length === 0) {
+          showCopyHint("Журнал пока пуст");
+          return;
+        }
+        var content = journalItems.join("\n");
+        var blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var link = document.createElement("a");
+        link.href = url;
+        link.download = "journal_mobile_09.txt";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      }
+
+      function handleEnter(event) {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          calculate();
+        }
       }
 
       calcBtn.addEventListener("click", calculate);
       clearBtn.addEventListener("click", clearHistory);
+      copyJournalBtn.addEventListener("click", copyJournal);
+      downloadJournalBtn.addEventListener("click", downloadJournal);
 
+      [modelInput, countInput, channelInput, employeeInput].forEach(function (el) {
+        el.addEventListener("keydown", handleEnter);
+      });
+
+      // После закрытия и повторного открытия поля пустые, история и журнал подгружаются из хранилища
+      clearInputs();
       renderHistory();
+      renderJournal();
+
+      window.addEventListener("pageshow", function (event) {
+        if (event.persisted) {
+          historyItems = readStorage(HISTORY_KEY);
+          journalItems = readStorage(JOURNAL_KEY);
+          clearInputs();
+          renderHistory();
+          renderJournal();
+        }
+      });
     })();
   </script>
 </body>
