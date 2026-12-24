@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Мебель «Каркас» — v0.2.1_dev</title>
+  <title>Мебель «Каркас» — v0.2.3_dev</title>
   <style>
     * {
       box-sizing: border-box;
@@ -244,12 +244,15 @@
     }
 
     .transfer-row {
+      display: flex;
+      gap: 8px;
       margin-bottom: 12px;
+      flex-wrap: wrap;
     }
     .btn-transfer {
-      width: 100%;
+      flex: 1 1 160px;
       padding: 10px 10px;
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 500;
       border-radius: 4px;
       border: 1px solid #264d73;
@@ -261,6 +264,70 @@
     .btn-transfer:active {
       background: #dce6f1;
     }
+    .btn-receive {
+      flex: 1 1 160px;
+      padding: 10px 10px;
+      font-size: 14px;
+      font-weight: 500;
+      border-radius: 4px;
+      border: 1px solid #1f5c2e;
+      background: #edf6ef;
+      color: #1f5c2e;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .btn-receive:active {
+      background: #d8ebd9;
+    }
+    .scan-video-wrap {
+      position: relative;
+      display: inline-block;
+      width: 100%;
+      max-width: 320px;
+      background: #111;
+      border: 1px solid #d4d4d4;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    #scanVideo {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 260px;
+      object-fit: cover;
+    }
+    .scan-status {
+      margin: 10px 0 4px 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: #1f5c2e;
+      min-height: 22px;
+    }
+    .scan-status.waiting {
+      color: #9a5b00;
+    }
+    .scan-status.error {
+      color: #9e1f1f;
+    }
+    .scan-progress {
+      margin: 0 0 10px 0;
+      font-size: 13px;
+      color: #444;
+      word-break: break-word;
+      min-height: 18px;
+    }
+    .scan-warn {
+      display: none;
+      margin: 0 0 10px 0;
+      padding: 6px 8px;
+      font-size: 12px;
+      color: #7c4a03;
+      background: #fff8e6;
+      border: 1px solid #e6c675;
+      border-radius: 4px;
+      text-align: left;
+    }
+
     .qr-modal {
       position: fixed;
       top: 0;
@@ -347,7 +414,7 @@
   <div class="app">
     <div class="header">
       <h1>Мебель «Каркас»</h1>
-      <span class="version" id="appVersion">v0.2.1_dev</span>
+      <span class="version" id="appVersion">v0.2.3_dev</span>
     </div>
 
     <div class="field">
@@ -377,6 +444,7 @@
 
     <div class="transfer-row">
       <button type="button" class="btn-transfer" id="transferBtn">Передать на телефон</button>
+      <button type="button" class="btn-receive" id="receiveBtn">Принять с компьютера</button>
     </div>
 
     <div class="result" id="resultBox">Введите данные и нажмите «Рассчитать».</div>
@@ -424,9 +492,26 @@
     </div>
   </div>
 
+  <div class="qr-modal" id="scanModal" role="dialog" aria-modal="true" aria-labelledby="scanTitle">
+    <div class="qr-dialog">
+      <h2 class="qr-title" id="scanTitle">Приём с компьютера (QR-коды с камеры)</h2>
+      <div class="scan-video-wrap">
+        <video id="scanVideo" playsinline muted></video>
+      </div>
+      <canvas id="scanCanvas" style="display:none;"></canvas>
+      <div class="scan-status" id="scanStatus">Наведите камеру на QR-код</div>
+      <div class="scan-progress" id="scanProgress">Ожидаем начало передачи…</div>
+      <div class="scan-warn" id="scanWarn"></div>
+      <div class="qr-actions">
+        <button type="button" id="scanResetBtn">Сначала</button>
+        <button type="button" id="scanCloseBtn">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     (function () {
-      var VERSION = "v0.2.1_dev";
+      var VERSION = "v0.2.3_dev";
       var HISTORY_KEY = "karkas_09_mobile_history";
       var JOURNAL_KEY = "karkas_09_mobile_journal";
 
@@ -1341,6 +1426,257 @@
       document.addEventListener("keydown", function (event) {
         if (event.key === "Escape" && qrModal.classList.contains("open")) {
           closeQrModal();
+        }
+      });
+
+      // === Приём истории и журнала с компьютера через камеру (пара 29, v0.2.3_dev) ===
+      var receiveBtn = document.getElementById("receiveBtn");
+      var scanModal = document.getElementById("scanModal");
+      var scanVideo = document.getElementById("scanVideo");
+      var scanCanvas = document.getElementById("scanCanvas");
+      var scanStatus = document.getElementById("scanStatus");
+      var scanProgress = document.getElementById("scanProgress");
+      var scanWarn = document.getElementById("scanWarn");
+      var scanResetBtn = document.getElementById("scanResetBtn");
+      var scanCloseBtn = document.getElementById("scanCloseBtn");
+
+      var scanStream = null;
+      var scanActive = false;
+      var scanTimer = null;
+      var barcodeDetector = null;
+
+      var rxState = {
+        gotStart: false,
+        gotEnd: false,
+        total: 0,
+        chunks: {}
+      };
+
+      function resetRxState() {
+        rxState.gotStart = false;
+        rxState.gotEnd = false;
+        rxState.total = 0;
+        rxState.chunks = {};
+        scanWarn.style.display = "none";
+        scanWarn.textContent = "";
+        setScanStatus("Наведите камеру на QR-код", "");
+        scanProgress.textContent = "Ожидаем начало передачи…";
+      }
+
+      function setScanStatus(text, kind) {
+        scanStatus.textContent = text;
+        scanStatus.className = "scan-status" + (kind ? " " + kind : "");
+      }
+
+      function getMissingChunkNumber() {
+        if (rxState.total <= 0) return 0;
+        for (var i = 1; i <= rxState.total; i++) {
+          if (!Object.prototype.hasOwnProperty.call(rxState.chunks, i)) {
+            return i;
+          }
+        }
+        return 0;
+      }
+
+      function countReceivedChunks() {
+        var cnt = 0;
+        for (var i = 1; i <= rxState.total; i++) {
+          if (Object.prototype.hasOwnProperty.call(rxState.chunks, i)) {
+            cnt++;
+          }
+        }
+        return cnt;
+      }
+
+      function finishReceive() {
+        var newHistory = [];
+        var newJournal = [];
+        for (var i = 1; i <= rxState.total; i++) {
+          var item = rxState.chunks[i];
+          if (!item) continue;
+          if (item.k === "history") {
+            newHistory.push(item.v);
+          } else if (item.k === "journal") {
+            newJournal.push(item.v);
+          }
+        }
+
+        historyItems = newHistory;
+        journalItems = newJournal;
+        writeStorage(HISTORY_KEY, historyItems);
+        writeStorage(JOURNAL_KEY, journalItems);
+        renderHistory();
+        renderJournal();
+        setStatus("Принято с компьютера: записей истории " + historyItems.length + ", строк журнала " + journalItems.length, "ok");
+        setScanStatus("Приём завершён!", "");
+        scanProgress.textContent = "Получены все куски: " + rxState.total + " из " + rxState.total;
+
+        stopCamera();
+        setTimeout(function () {
+          scanModal.classList.remove("open");
+        }, 700);
+      }
+
+      function handleQrPayload(rawText) {
+        if (!scanActive || !rawText) return;
+        var data;
+        try {
+          data = JSON.parse(rawText);
+        } catch (e) {
+          return;
+        }
+        if (!data || typeof data !== "object") return;
+
+        if (data.t === "start" && typeof data.n === "number" && data.n > 0) {
+          if (!rxState.gotStart || rxState.total !== data.n) {
+            rxState.gotStart = true;
+            rxState.total = data.n;
+          }
+          var missAfterStart = getMissingChunkNumber();
+          if (missAfterStart > 0) {
+            setScanStatus("Ждём кусок " + missAfterStart, "waiting");
+            scanProgress.textContent = "Получено " + countReceivedChunks() + " из " + rxState.total + " (начало получено)";
+          }
+          return;
+        }
+
+        if (data.t === "chunk" && typeof data.i === "number" && typeof data.n === "number" && data.n > 0) {
+          if (rxState.total === 0) {
+            rxState.total = data.n;
+          }
+          if (data.i >= 1 && data.i <= rxState.total && !Object.prototype.hasOwnProperty.call(rxState.chunks, data.i)) {
+            rxState.chunks[data.i] = {
+              k: data.k === "journal" ? "journal" : "history",
+              v: String(data.v || "")
+            };
+          }
+          var received = countReceivedChunks();
+          var missing = getMissingChunkNumber();
+          if (missing > 0) {
+            setScanStatus("Ждём кусок " + missing, "waiting");
+            scanProgress.textContent = "Получено " + received + " из " + rxState.total;
+          } else if (!rxState.gotStart) {
+            setScanStatus("Ждём начало передачи", "waiting");
+            scanProgress.textContent = "Все куски (" + received + ") есть, ждём «Начало»";
+          } else if (!rxState.gotEnd) {
+            setScanStatus("Ждём код «Конец»", "waiting");
+            scanProgress.textContent = "Получено " + received + " из " + rxState.total;
+          } else {
+            finishReceive();
+          }
+          return;
+        }
+
+        if (data.t === "end" && typeof data.n === "number" && data.n > 0) {
+          rxState.gotEnd = true;
+          if (rxState.total === 0) {
+            rxState.total = data.n;
+          }
+          var missingOnEnd = getMissingChunkNumber();
+          if (missingOnEnd > 0) {
+            setScanStatus("Ждём кусок " + missingOnEnd, "waiting");
+            scanProgress.textContent = "Конец увидели, но не хватает куска " + missingOnEnd + " из " + rxState.total;
+          } else if (!rxState.gotStart) {
+            setScanStatus("Ждём начало передачи", "waiting");
+            scanProgress.textContent = "Не хватает кода «Начало»";
+          } else {
+            finishReceive();
+          }
+        }
+      }
+
+      function stopCamera() {
+        scanActive = false;
+        if (scanTimer !== null) {
+          clearInterval(scanTimer);
+          scanTimer = null;
+        }
+        if (scanStream) {
+          var tracks = scanStream.getTracks();
+          for (var i = 0; i < tracks.length; i++) {
+            tracks[i].stop();
+          }
+          scanStream = null;
+        }
+        try {
+          scanVideo.srcObject = null;
+        } catch (e) {}
+      }
+
+      function scanFrame() {
+        if (!scanActive || !scanVideo || scanVideo.readyState < 2) return;
+        if (barcodeDetector) {
+          barcodeDetector.detect(scanVideo).then(function (codes) {
+            if (!scanActive || !codes || codes.length === 0) return;
+            for (var i = 0; i < codes.length; i++) {
+              if (codes[i].rawValue) {
+                handleQrPayload(codes[i].rawValue);
+              }
+            }
+          }).catch(function () {});
+        }
+      }
+
+      function openScanModal() {
+        copyHint.textContent = "";
+        resetRxState();
+        scanModal.classList.add("open");
+
+        if (!("mediaDevices" in navigator) || !navigator.mediaDevices.getUserMedia) {
+          setScanStatus("Камера недоступна", "error");
+          scanWarn.style.display = "block";
+          scanWarn.textContent = "Браузер не даёт доступ к камере. Откройте страницу по https:// (GitHub Pages).";
+          return;
+        }
+
+        if ("BarcodeDetector" in window) {
+          try {
+            barcodeDetector = new window.BarcodeDetector({ formats: ["qr_code"] });
+          } catch (e) {
+            barcodeDetector = null;
+          }
+        } else {
+          barcodeDetector = null;
+        }
+
+        if (!barcodeDetector) {
+          scanWarn.style.display = "block";
+          scanWarn.textContent = "В этом браузере нет встроенного BarcodeDetector (часто бывает в Safari на iPhone). Для приёма QR используйте Chrome/Edge на Android или ПК.";
+        }
+
+        scanActive = true;
+        navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false
+        }).then(function (stream) {
+          if (!scanActive) {
+            stream.getTracks().forEach(function (t) { t.stop(); });
+            return;
+          }
+          scanStream = stream;
+          scanVideo.srcObject = stream;
+          scanVideo.play().catch(function () {});
+          if (barcodeDetector) {
+            scanTimer = setInterval(scanFrame, 250);
+          }
+        }).catch(function (err) {
+          setScanStatus("Нет доступа к камере", "error");
+          scanWarn.style.display = "block";
+          scanWarn.textContent = "Разрешите доступ к камере в браузере (" + (err && err.name ? err.name : "ошибка") + ").";
+        });
+      }
+
+      function closeScanModal() {
+        stopCamera();
+        scanModal.classList.remove("open");
+      }
+
+      receiveBtn.addEventListener("click", openScanModal);
+      scanResetBtn.addEventListener("click", resetRxState);
+      scanCloseBtn.addEventListener("click", closeScanModal);
+      scanModal.addEventListener("click", function (event) {
+        if (event.target === scanModal) {
+          closeScanModal();
         }
       });
 
